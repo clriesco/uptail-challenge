@@ -73,10 +73,14 @@ export async function runTurn(
       usage.cacheWriteTokens += response.usage.cacheWriteTokens;
       usage.outputTokens += response.usage.outputTokens;
 
-      // A model may talk while it calls the tool and add nothing afterwards, so the last text counts.
-      reply = response.text.trim() || reply;
-      if (response.toolCalls.length === 0) break;
+      if (response.toolCalls.length === 0) {
+        reply = response.text.trim();
+        if (reply) break;
+        continue; // A model may stay silent after the tool result, and the next call is another chance.
+      }
 
+      // Text beside a tool call never reaches the lead: it was written without knowing the result, that is,
+      // whether the fact was stored and what the next step is.
       isUpToDate = !saveFailed; // Invalid arguments, unlike a failed save, can be corrected by this response.
       const { text, providerState } = response;
       request.messages.push({ role: "assistant", text, toolCalls: response.toolCalls, providerState });
@@ -92,8 +96,6 @@ export async function runTurn(
         toolCalls.push({ args: toolCall.args, valid, ...("errors" in result && { errors: result.errors }) });
         request.messages.push({ role: "tool", toolCallId: toolCall.id, result });
       }
-      // Whatever it said so far, it said without knowing that something would not be stored.
-      if (!isUpToDate) reply = "";
     }
   } catch (error) {
     if (!(error instanceof LlmError)) throw error;

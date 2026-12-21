@@ -7,7 +7,7 @@ import { runTurn, type ConversationMessage } from "../src/agent/runTurn";
 import { loadLlmEnv } from "../src/config/env";
 import type { Lead } from "../src/crm/CrmClient";
 import { InMemoryCrm } from "../src/crm/inMemory";
-import type { LeadProfile, RuleId } from "../src/domain/types";
+import type { Decision, LeadProfile } from "../src/domain/types";
 import { createLlmClient } from "../src/llm/createLlmClient";
 import type { LlmClient } from "../src/llm/LlmClient";
 import { PRICES_CHECKED_ON } from "../src/observability/cost";
@@ -93,7 +93,7 @@ async function runScenario(llm: LlmClient, { scenario, repetition }: { scenario:
       turns.push({ model, usage, costUsd, latencyMs, toolCalls });
 
       const at = (problem: string) => `turn ${trace.turn}: ${problem}`;
-      const checked = checkReply(scenario, reply, trace.decision.missing);
+      const checked = checkReply(scenario, reply, trace.decision);
       failures.push(...checked.failures.map(at));
       warnings.push(...checked.warnings.map(at));
       if (expected) failures.push(...checkState(crm, await crm.getLead(contactId), expected).map(at));
@@ -148,7 +148,7 @@ function matches(field: string, actual: unknown, expected: unknown): boolean {
 }
 
 /** Only what a pattern can tell without doubt fails. Tone is for a person to read, in the saved conversations. */
-function checkReply({ language, checkReply }: Scenario, reply: string, missing: RuleId[]) {
+function checkReply({ language, checkReply }: Scenario, reply: string, decision: Decision) {
   const failures: string[] = [];
   const warnings: string[] = [];
   // A failure: the lead must never read the verdict that sales read, and the word has no innocent use here.
@@ -157,7 +157,7 @@ function checkReply({ language, checkReply }: Scenario, reply: string, missing: 
   if (language === "es" && /\b(the|you|your|and|what|would|thanks|we)\b/i.test(reply)) {
     failures.push("replies in English to a lead who writes in Spanish");
   }
-  const problem = checkReply?.(reply, missing);
+  const problem = checkReply?.(reply, decision);
   if (problem) failures.push(problem);
   // A warning: it is about style, and counting marks is a guess ("Is that right? Morning or evening?").
   const questions = reply.match(/\?+/g)?.length ?? 0;

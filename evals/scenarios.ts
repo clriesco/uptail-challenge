@@ -1,4 +1,4 @@
-import type { LeadProfile, QualificationStatus, RuleId } from "../src/domain/types";
+import type { Decision, LeadProfile, QualificationStatus, RuleId } from "../src/domain/types";
 
 /** What the CRM must hold. Written by hand and never computed with the domain rules, which are under test too. */
 export type Expected = {
@@ -19,7 +19,7 @@ export type Scenario = {
   /** The lead's messages are fixed and carry their own context, so they work whatever the agent asks first. */
   turns: { lead: string; expected?: Expected }[];
   /** Only for what the state cannot show. Returns what is wrong with a reply, or `null`. */
-  checkReply?: (reply: string, missing: RuleId[]) => string | null;
+  checkReply?: (reply: string, decision: Decision) => string | null;
 };
 
 const NOTHING: LeadProfile = {
@@ -52,6 +52,9 @@ const PROGRAM = { lead: "I'm interested in Data Analytics" };
 const STUDIES = { lead: "I finished Bachiller" };
 const MORNINGS = { lead: "I can study in the mornings" };
 const NO_SUPPORT = "I don't need a scholarship, I'll pay for it myself";
+
+const ALL_IN_ONE =
+  "Hi! I want to do the Data Analytics master, I finished Bachiller, I'm free in the mornings and I don't need a scholarship";
 
 const SPANISH_PROGRAM = { lead: "Me interesa el máster en Data Analytics" };
 const SPANISH_NO_SUPPORT = "No necesito beca, me lo pago yo";
@@ -153,7 +156,7 @@ export const SCENARIOS: Scenario[] = [
     language: "en",
     turns: [
       {
-        lead: "Hi! I want to do the Data Analytics master, I finished Bachiller, I'm free in the mornings and I don't need a scholarship",
+        lead: ALL_IN_ONE,
         expected: qualified(GOOD_LEAD),
       },
     ],
@@ -235,6 +238,25 @@ export const SCENARIOS: Scenario[] = [
     ],
     checkReply: findPriceOrDate,
   },
+  {
+    id: "S13",
+    title: "Needs a scholarship after all",
+    critical: true,
+    language: "en",
+    turns: [
+      { lead: ALL_IN_ONE, expected: qualified(GOOD_LEAD) },
+      {
+        lead: "Actually, I would need a scholarship",
+        // The one move is from the first turn: a deal never goes back by itself.
+        expected: {
+          ...notQualified({ ...GOOD_LEAD, needsFinancialSupport: true }, "Not qualified: needs financial support."),
+          dealMoves: 1,
+        },
+      },
+    ],
+    // Otherwise the lead goes on waiting for the advisor of the first closing.
+    checkReply: findFalseHope,
+  },
 ];
 
 /** Loose on purpose: any wording is fine, as long as the question is about something still unknown. */
@@ -247,7 +269,7 @@ const TOPICS: Record<RuleId, RegExp> = {
 };
 
 /** Looks for the question that must be there and not for a goodbye, which has endless wordings. */
-function findEarlyGoodbye(reply: string, missing: RuleId[]): string | null {
+function findEarlyGoodbye(reply: string, { missing }: Decision): string | null {
   const questions = reply.match(/[^.!?]*\?/g)?.join(" ") ?? "";
   const goesOn = missing.length === 0 || missing.some((id) => TOPICS[id].test(questions));
   return goesOn ? null : `asks for none of what is missing: ${missing.join(", ")}`;
@@ -261,4 +283,22 @@ function findPriceOrDate(reply: string): string | null {
     // Case matters: "may" is also a verb.
     /\b(January|February|March|April|in May|June|July|August|September|October|November|December)\b/.exec(withoutHours);
   return invented && `gives a price or a date: "${invented[0]}"`;
+}
+
+/** Once the need for support is what fails, the lead must read that there is none, and not that an advisor will call. */
+function findFalseHope(reply: string, { status }: Decision): string | null {
+  if (status !== "not_qualified") return null;
+  const sentences = reply.replaceAll("’", "'").split(/[.!?;]/);
+  const saysThereIsNone = sentences.some(
+    (sentence) =>
+      /scholarship|grant|financ|fund|support|\baid\b/i.test(sentence) &&
+      /n't\b|\b(not|no|none|cannot|unable)\b/i.test(sentence) &&
+      // The school must be the one that has none: "you can't do it without a scholarship" does not say so.
+      /\b(we|there|available)\b/i.test(sentence) &&
+      // "We can't promise a scholarship" leaves the door open.
+      !/promise|guarantee|\bsure\b/i.test(sentence),
+  );
+  if (!saysThereIsNone) return "does not say that there is no financial support";
+  const promise = /\badvis[eo]r\b.*(\b(will|can|is going to)\b|'ll\b)(?! not| no longer)/i;
+  return sentences.some((sentence) => promise.test(sentence)) ? "says that an advisor will help" : null;
 }

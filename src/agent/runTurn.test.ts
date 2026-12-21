@@ -185,6 +185,17 @@ describe("what the model may not do", () => {
     expect(crm.dealMoves).toBe(0);
   });
 
+  it("never answers with a text written before the tool result, and asks again if nothing follows it", async () => {
+    const crm = await crmWith(QUALIFIED);
+    const needsSupport = { ...NOTHING, needsFinancialSupport: true };
+    const script = [says("I've noted that.", needsSupport), says(""), says("We have no financial support.")];
+
+    const { reply, trace } = await send(crm, script).turn;
+
+    expect(reply).toBe("We have no financial support.");
+    expect(trace.decision.status).toBe("not_qualified");
+  });
+
   it("stops after three calls, and apologizes if there is no text", async () => {
     const calls = (["morning", "evening", "both"] as const).map((availability) =>
       callsTool({ ...NOTHING, availability }),
@@ -319,7 +330,7 @@ describe("failures", () => {
   it("does not send the lead a text written before a save that failed", async () => {
     const crm = new InMemoryCrm();
     crm.failing.save = true;
-    const { reply } = await send(crm, [says("Got it, noted!", QUALIFIED), says("")]).turn;
+    const { reply } = await send(crm, [says("Got it, noted!", QUALIFIED), says(""), says("")]).turn;
 
     expect(reply).toMatch(/^Sorry/);
   });
