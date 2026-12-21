@@ -1,0 +1,35 @@
+.turn { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); overflow: hidden; }
+.turn summary { min-height: 44px; padding: 8px 12px 8px 14px; display: flex; align-items: center; gap: 10px; list-style: none; cursor: pointer; }
+.turn summary::-webkit-details-marker { display: none; }
+.turn summary:focus-visible { outline-offset: -2px; border-radius: var(--radius-md); }
+.turn summary strong { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.turn summary svg { transition: transform 160ms ease; }
+.turn[open] summary svg { transform: rotate(180deg); }
+.text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted-foreground); }
+.meta { font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--muted-foreground); }
+.turn [data-failed="true"] { color: var(--destructive-ink); }
+
+.body { padding: 4px 14px 14px; display: flex; flex-direction: column; gap: 12px; }
+.body p { margin: 0; }
+.body h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 14px; font-weight: 500; }
+.body h4 span { padding: 1px 8px; border-radius: var(--radius-pill); font-size: 12px; line-height: 18px; font-weight: 600; }
+.body h4 .llm { background: var(--accent-lavender); }
+.body h4 .code { background: var(--accent-lime); }
+
+.failure { padding: 10px 12px; border-radius: 12px; background: #ffe9db; }
+.failure strong { display: block; font-weight: 600; }
+.failure code { font: 12px/18px var(--font-mono); }
+.failure p { margin-top: 4px; font-size: 13px; line-height: 18px; }
+
+.arguments { margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: var(--muted); font: 12px/18px var(--font-mono); overflow-wrap: anywhere; }
+.arguments div { padding-left: 14px; font-weight: 600; }
+.arguments div[data-empty="true"] { font-weight: 400; color: var(--muted-foreground); }
+
+.step { display: flex; gap: 10px; padding: 4px 0; font-size: 13px; line-height: 18px; }
+.step > :first-child { flex: none; width: 72px; }
+.step > :nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.step > :last-child { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--muted-foreground); }
+
+.tokens { display: flex; gap: 20px; padding-top: 10px; border-top: 1px solid #dcdee3; font-size: 12px; line-height: 16px; color: var(--muted-foreground); }
+.tokens b { font-weight: 400; color: var(--foreground); font-variant-numeric: tabular-nums; }
+.tokens :last-child { margin-left: auto; }

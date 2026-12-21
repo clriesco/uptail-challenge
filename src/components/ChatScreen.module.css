@@ -1,0 +1,36 @@
+.screen { position: relative; height: 100dvh; display: flex; overflow: hidden; }
+.chat { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.chat > * { position: relative; flex: none; }
+.chat > .aurora { position: absolute; inset: 0; background: var(--gradient-aurora); opacity: 0.26; filter: blur(32px); }
+
+.bar { width: calc(100% - 32px); max-width: 760px; min-height: 56px; margin: 16px auto 0; padding: 6px 6px 6px 22px; display: flex; align-items: center; gap: 12px; border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--card); box-shadow: var(--shadow-soft); }
+.brand { font-size: 22px; }
+.lead { padding-left: 12px; border-left: 1px solid #dcdee3; font-size: 14px; line-height: 20px; color: var(--muted-foreground); }
+.actions { margin-left: auto; display: flex; align-items: center; gap: 4px; }
+.action { min-width: 44px; height: 44px; padding: 0 12px; display: flex; align-items: center; justify-content: center; gap: 9px; font-size: 14px; font-weight: 500; white-space: nowrap; }
+.track { width: 36px; height: 22px; padding: 2px; border-radius: var(--radius-pill); background: #8a8d96; }
+.track::before { content: ""; display: block; width: 18px; height: 18px; border-radius: var(--radius-pill); background: #ffffff; }
+[aria-checked="true"] > .track { background: var(--primary); }
+[aria-checked="true"] > .track::before { margin-left: auto; }
+
+.heading, .column, .composer { width: 100%; max-width: 720px; margin: 0 auto; }
+.heading { padding: 24px 20px 12px; }
+/* A reversed column keeps the last message in view without any script. */
+.chat > .messages { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column-reverse; scrollbar-gutter: stable both-edges; mask-image: linear-gradient(to bottom, transparent, #000 20px); }
+.column { margin-bottom: auto; padding: 16px 20px 24px; }
+.composer { padding: 0 20px max(20px, env(safe-area-inset-bottom)); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.chips button { min-height: 44px; padding: 0 18px 0 14px; border: 1px solid #dcdee3; background: var(--card); display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 500; transition: box-shadow 160ms ease, border-color 160ms ease; }
+.chips button:hover { border-color: #747f9f80; box-shadow: var(--shadow-soft); }
+.chips button::before { content: ""; width: 10px; height: 10px; border-radius: var(--radius-pill); background: var(--accent-lavender); }
+.chips button:nth-child(2)::before { background: var(--accent-peach); }
+.chips button:nth-child(3)::before { background: var(--accent-mint); }
+
+.scrim { display: none; }
+@media (max-width: 1099.98px) {
+  .scrim { display: block; position: absolute; inset: 0; z-index: 1; border-radius: 0; background: #090b0f3d; }
+}
+@media (max-width: 639.98px) {
+  .chat > .messages { scrollbar-gutter: auto; scrollbar-width: none; }
+}

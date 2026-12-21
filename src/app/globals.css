@@ -1,0 +1,62 @@
+/* Demo School: design tokens */
+:root {
+  --background: #fbfaf6;
+  --foreground: #090b0f;
+  --primary: #0c0d12;
+  --primary-foreground: #fbfaf6;
+  --card: #ffffff;
+  --muted: #f3f2ee;
+  --muted-foreground: #60636c;
+  --border: #dcdee3b3;
+  --ring: #747f9f;
+  --destructive: #e62b34;
+  --destructive-ink: #b3161f; /* same red, darkened for small text (AA) */
+  --accent-lime: #c5e87a;
+  --accent-mint: #9be9b9;
+  --accent-lavender: #c9b3ff;
+  --accent-peach: #ffd1b3;
+  --gradient-aurora:
+    radial-gradient(ellipse 60% 50% at 20% 30%, #c5e87a8c, transparent 60%),
+    radial-gradient(ellipse 50% 50% at 80% 40%, #c9b3ff80, transparent 65%),
+    radial-gradient(ellipse 40% 40% at 50% 80%, #9be9b966, transparent 60%);
+  --shadow-soft: 0 1px 2px #1414280a, 0 8px 24px -8px #14142814;
+  --shadow-card: 0 1px 0 #14142808, 0 12px 40px -12px #1414281f;
+  --shadow-premium: 0 1px 1px #1414280a, 0 2px 6px -2px #1414280d, 0 16px 40px -20px #14142824;
+  /* next/font sets both variables in layout.tsx. */
+  --font-serif: var(--font-instrument-serif), Georgia, serif;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius-lg: 24px;
+  --radius-md: 18px;
+  --radius-pill: 999px;
+}
+
+body { margin: 0; background: var(--background); color: var(--foreground); font: 16px/24px var(--font-sans); }
+*, *::before, *::after { box-sizing: border-box; }
+button, input, textarea { font: inherit; color: inherit; }
+button { padding: 0; border: 0; border-radius: var(--radius-pill); background: transparent; cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+/* Shared by several components */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.scroll { scrollbar-width: thin; scrollbar-color: #60636c59 transparent; }
+.muted { color: var(--muted-foreground); }
+.brand { font-family: var(--font-serif); line-height: 1.1; letter-spacing: -0.02em; white-space: nowrap; }
+.btn-primary { background: var(--primary); color: var(--primary-foreground); transition: background 160ms ease; }
+.btn-primary:hover:not(:disabled) { background: #2a2c35; }
+.btn-primary:disabled { background: #e6e5df; color: var(--muted-foreground); }
+.btn-quiet { transition: background 160ms ease; }
+.btn-quiet:hover:not(:disabled) { background: var(--muted); }
+@media (max-width: 639.98px) {
+  .wide-only { display: none; }
+}
+
+/* Motion: 150 to 250 ms, and a longer flash on what has just changed */
+@keyframes msg-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes flash { from { background-color: var(--accent-lime); } }
+.msg-in { animation: msg-in 200ms ease-out; }
+.changed { background: #e4f4bd; animation: flash 1s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

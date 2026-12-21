@@ -1,0 +1,7 @@
+.header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.header h1 { margin: 0; font: 400 32px/36px var(--font-serif); letter-spacing: -0.02em; }
+.badge { display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 9px; border: 1px solid #dcdee3; border-radius: var(--radius-pill); background: var(--card); font-size: 14px; line-height: 20px; white-space: nowrap; }
+
+@media (max-width: 639.98px) {
+  .header h1 { font-size: 25px; line-height: 32px; }
+}

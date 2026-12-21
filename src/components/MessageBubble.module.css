@@ -1,0 +1,11 @@
+.row { display: flex; flex-direction: column; gap: 4px; }
+.agent { align-items: flex-start; }
+.lead { align-items: flex-end; }
+
+.bubble { max-width: min(86%, 500px); padding: 12px 18px; white-space: pre-wrap; overflow-wrap: anywhere; text-wrap: pretty; }
+.agent .bubble { border: 1px solid var(--border); border-radius: 20px 20px 20px 6px; background: var(--card); box-shadow: var(--shadow-soft); }
+.lead .bubble { border: 1px solid var(--foreground); border-radius: 20px 20px 6px 20px; background: var(--foreground); color: var(--primary-foreground); }
+
+.failure { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0 6px; font-size: 14px; line-height: 20px; }
+.failure svg { color: var(--destructive); }
+.failure button { min-height: 44px; padding: 0 8px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }

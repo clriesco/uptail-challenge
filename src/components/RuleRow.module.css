@@ -1,0 +1,11 @@
+.row { display: flex; align-items: center; gap: 10px; padding: 7px 14px; }
+.row small { display: block; font-size: 12px; line-height: 16px; color: var(--muted-foreground); }
+.icon { flex: none; width: 22px; height: 22px; border: 1px solid transparent; border-radius: var(--radius-pill); display: grid; place-items: center; }
+.pending { border: 1px dashed #8a8d96; }
+.pass { background: var(--accent-mint); }
+.fail { background: var(--accent-peach); }
+.rule { flex: 1; min-width: 0; font-weight: 500; }
+.rule small { font-weight: 400; }
+.result { min-width: 0; text-align: right; overflow-wrap: anywhere; }
+.result s { margin-right: 6px; color: var(--muted-foreground); }
+.value { margin-right: -6px; padding: 1px 6px; border-radius: 6px; }

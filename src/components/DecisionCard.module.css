@@ -1,0 +1,10 @@
+.card { padding: 16px 18px 18px; border-radius: 20px; transition: background 220ms ease; }
+.in_progress { background: #e9e3fb; }
+.qualified { background: var(--accent-mint); }
+.not_qualified { background: var(--accent-peach); }
+.card p { margin: 8px 0 0; }
+.top { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; line-height: 16px; }
+.label { font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; }
+.status { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+.status h2 { margin: 0; font: 400 46px/46px var(--font-serif); letter-spacing: -0.02em; }
+.icon { flex: none; width: 36px; height: 36px; border-radius: var(--radius-pill); background: var(--card); display: grid; place-items: center; }
