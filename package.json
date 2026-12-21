@@ -1,0 +1,36 @@
+{
+  "name": "lead-qualification-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "eval": "tsx --env-file-if-exists=.env evals/run.ts",
+    "chat": "tsx --env-file-if-exists=.env scripts/chat.ts",
+    "hubspot:setup": "tsx --env-file-if-exists=.env scripts/hubspot-setup.ts",
+    "hubspot:reset": "tsx --env-file-if-exists=.env scripts/hubspot-reset.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
+    "next": "^16.5.3",
+    "openai": "^7.80.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

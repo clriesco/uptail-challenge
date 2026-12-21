@@ -1,0 +1,20 @@
+# Secrets: this repository is public
+.env*
+!.env.example
+
+# Dependencies
+node_modules/
+
+# Next.js
+.next/
+out/
+next-env.d.ts
+
+# Build and tooling
+*.tsbuildinfo
+coverage/
+.vercel/
+
+# Logs and OS files
+*.log
+.DS_Store
