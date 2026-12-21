@@ -145,15 +145,15 @@ The remaining risk is a misread fact: the rules would decide correctly on wrong 
 | | OpenAI (published) | Anthropic (development only) |
 |---|---|---|
 | Model | `gpt-6-luna` | `claude-haiku-5-5` |
-| Date, prompt version | 2026-12-21, `v4` | 2026-12-21, `v4` |
-| Times each scenario ran | 1 | 1 |
-| Conversations passed | 12 of 12 | 12 of 12 |
-| Average cost per conversation | $0.0005 | $0.0017 |
+| Date, prompt version | 2026-12-21, `v6` | 2026-12-21, `v6` |
+| Times each scenario ran | 3 | 1 |
+| Conversations passed | 39 of 39 | 13 of 13 |
+| Average cost per conversation | $0.0004 | $0.0014 |
 | Average time per turn, without HubSpot | 1.7 s | 2.6 s |
 
-Both columns are from the version just before the last prompt fix (`v5`), which added a scenario. Every OpenAI conversation is in [evals/results/openai.json](evals/results/openai.json). The scenarios share the cached prompt, so an isolated conversation costs a little more.
+Every OpenAI conversation is in [evals/results/openai.json](evals/results/openai.json). The scenarios share the cached prompt, so an isolated conversation costs a little more.
 
-**A full pass does not mean that it never fails.** During development, some failures only appeared in some runs: the agent sometimes treated "3 to 5 pm" as ambiguous, after several clean repetitions. That is why the critical scenarios were repeated many times, and why there is an option for it:
+**A full pass does not mean that it never fails.** During development, some failures only appeared in some runs: the agent sometimes treated "3 to 5 pm" as ambiguous, after several clean repetitions. That is why the published run repeats every scenario three times, why during development I repeated a scenario up to ten times with the development model after fixing it, and why there is an option for it:
 
 ```bash
 npm run eval -- --only S4,S7 --repeat 10
@@ -163,7 +163,7 @@ npm run eval -- --only S4,S7 --repeat 10
 
 - **Secrets** are read from `.env`, which git ignores. Configuration errors name the variable, never its value.
 - **Prompt injection** cannot set a status or move a deal by itself, because neither is in the model's hands. A lead can still lie, as in any form.
-- **Logs** have one JSON line per turn, with tokens, cost, HubSpot calls and the extracted answers. They leave out messages, the lead's name and credentials.
+- **Logs** have one JSON line per turn: tokens, cost, HubSpot calls, the decision and the names of the fields that changed. They leave out messages, the lead's answers, the lead's name and credentials.
 - **Spending** is limited to 20 lead messages per conversation, 1,000 characters per message and 3 model calls per turn.
 - **Before a public deployment**, set `DEMO_ACCESS_CODE` and `ALLOWED_CONTACT_IDS`. Without them, anyone with the URL could write to any contact.
 
