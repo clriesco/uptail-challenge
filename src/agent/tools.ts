@@ -38,7 +38,7 @@ const argsSchema = z.strictObject({
     .nullable()
     .describe(
       `Program the lead wants. ${PROGRAMS.map(({ id, name }) => `${id}: ${name}`).join(". ")}. ` +
-        "other: a program we do not offer, only once the lead has turned down ours.",
+        "other: a program we do not offer, only once the lead has heard ours and turned them down. Until then, null.",
     ),
   programOther: freeText.describe(
     'The program the lead asked for, in a few words. Send it together with program "other"; otherwise null.',

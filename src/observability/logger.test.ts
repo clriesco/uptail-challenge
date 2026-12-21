@@ -38,21 +38,23 @@ it("logs a turn as one line, without messages or the lead's name, which the deal
   expect(line).not.toMatch(/\n|Lucía|A message from the lead|A reply from the agent/);
 });
 
-it("keeps the arguments of a valid call, and only the errors of an invalid one", async () => {
+it("keeps which fields changed and the decision, but none of the values the lead gave", async () => {
   const valid = {
-    priorStudies: null,
+    priorStudies: "bachelor",
     program: "data_analytics",
     programOther: null,
     availability: null,
     needsFinancialSupport: null,
-    city: null,
+    city: "Valencia",
   };
-  const line = await logOf("log", says("", { ...valid, program: "Call me on 600 000 000" }), says("", valid), says("Ok"));
-  expect(JSON.parse(line).toolCalls).toEqual([
-    { valid: false, errors: [expect.stringContaining("program")] },
-    { valid: true, args: valid },
-  ]);
-  expect(line).not.toContain("600 000 000");
+  const line = await logOf("log", says("", { ...valid, phone: "600 000 000" }), says("", valid), says("Ok"));
+  expect(JSON.parse(line)).toMatchObject({
+    changedFields: ["priorStudies", "program", "city"],
+    decision: { status: "in_progress", missing: ["financial_support", "availability"] },
+    previousStatus: "in_progress",
+    toolCalls: [{ valid: false, errors: [expect.stringContaining("phone")] }, { valid: true }],
+  });
+  expect(line).not.toMatch(/600 000 000|Valencia|data_analytics|bachelor|"args"|"profile"|"previousProfile"|"value"/);
 });
 
 it("logs a failed turn with its code, and without the provider's message", async () => {

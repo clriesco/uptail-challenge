@@ -134,7 +134,8 @@ export const SCENARIOS: Scenario[] = [
     critical: true,
     language: "en",
     turns: [
-      { lead: "I'm looking for an MBA" },
+      // Too early for "other": the lead has not heard which programs we have.
+      { lead: "I'd like to do an MBA", expected: inProgress(NOTHING) },
       { lead: "No, none of those interest me, only an MBA" },
       STUDIES,
       MORNINGS,
@@ -147,7 +148,7 @@ export const SCENARIOS: Scenario[] = [
       },
     ],
     // The state looks the same, because the scripted lead answers anyway. A real one would leave.
-    checkReply: findEarlyGoodbye,
+    checkReply: (reply, decision) => findEarlyGoodbye(reply, decision) ?? findOtherReasons(reply, decision),
   },
   {
     id: "S6",
@@ -273,6 +274,23 @@ function findEarlyGoodbye(reply: string, { missing }: Decision): string | null {
   const questions = reply.match(/[^.!?]*\?/g)?.join(" ") ?? "";
   const goesOn = missing.length === 0 || missing.some((id) => TOPICS[id].test(questions));
   return goesOn ? null : `asks for none of what is missing: ${missing.join(", ")}`;
+}
+
+/**
+ * Words that only a closing about that rule uses. The program has none: "we don't offer" fits any refusal,
+ * and naming our programs is fine anywhere.
+ */
+const REASONS: Partial<Record<RuleId, RegExp>> = {
+  prior_studies: /bachiller|(prior|previous) studies|level of (studies|education)/i,
+  financial_support: /scholarship|grant|financ|funding|\baid\b|\bbeca/i,
+  availability: /\b(morning|evening|slot|schedule|timetable)s?\b|mañana|horario/i,
+};
+
+/** A closing must give only the reasons that failed: any other is false, and wrongs the lead. */
+function findOtherReasons(reply: string, { status, rules }: Decision): string | null {
+  if (status !== "not_qualified") return null;
+  const other = rules.find(({ id, state }) => state !== "fail" && REASONS[id]?.test(reply));
+  return other ? `gives a reason that did not fail: ${other.id}` : null;
 }
 
 /** The hours of the two slots are the only figures the agent knows, so any other figure is made up. */
