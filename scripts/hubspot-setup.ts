@@ -1,5 +1,7 @@
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { loadHubSpotEnv } from "../src/config/env";
+import { CONTACTS_PATH, createHubSpotRequest, DEALS_PATH, type HubSpotRequest } from "../src/crm/hubspot";
 import { PROGRAMS } from "../src/domain/programs";
 import {
   AVAILABILITIES,
@@ -11,16 +13,12 @@ import {
 } from "../src/domain/types";
 import {
   CONTACT_PROPERTIES_PATH,
-  CONTACTS_PATH,
-  createHubSpotRequest,
-  DEALS_PATH,
   DEMO_EMAIL,
   findDemoContact,
   getFirstDealStage,
-  listContactPropertyNames,
+  listContactProperties,
   runScript,
   type DemoContact,
-  type HubSpotRequest,
 } from "./hubspot-shared";
 
 const PROPERTY_GROUP = "contactinformation";
@@ -48,7 +46,15 @@ const AVAILABILITY_LABELS: Record<Availability, string> = {
 
 type Option = { value: string; label: string };
 
-const CONTACT_PROPERTIES = [
+type PropertyDefinition = {
+  name: string;
+  label: string;
+  type: string;
+  fieldType: string;
+  options?: (Option & { displayOrder: number; hidden: boolean })[];
+};
+
+const CONTACT_PROPERTIES: PropertyDefinition[] = [
   select("lq_status", "Qualification status", toOptions(QUALIFICATION_STATUSES, STATUS_LABELS)),
   select("lq_prior_studies", "Prior studies", toOptions(EDUCATION_LEVELS, EDUCATION_LABELS)),
   select("lq_program", "Program of interest", [
@@ -67,7 +73,7 @@ const CONTACT_PROPERTIES = [
   { name: "lq_deal_transition", label: "Deal stage transition", type: "string", fieldType: "text" },
 ];
 
-function select(name: string, label: string, options: Option[]) {
+function select(name: string, label: string, options: Option[]): PropertyDefinition {
   return {
     name,
     label,
@@ -85,15 +91,22 @@ const createdSchema = z.object({ id: z.string() });
 const propertySchema = z.object({ name: z.string() });
 
 async function ensureProperties(request: HubSpotRequest): Promise<void> {
-  const existing = new Set(await listContactPropertyNames(request));
+  const existing = new Map((await listContactProperties(request)).map((property) => [property.name, property]));
 
   for (const property of CONTACT_PROPERTIES) {
-    if (existing.has(property.name)) {
-      console.log(`Property ${property.name}: already exists`);
-      continue;
+    const { name, label, options = [] } = property;
+    const current = existing.get(name);
+
+    if (!current) {
+      await request("POST", CONTACT_PROPERTIES_PATH, propertySchema, { ...property, groupName: PROPERTY_GROUP });
+      console.log(`Property ${name}: created`);
+    } else if (isDeepStrictEqual(current, { name, label, options })) {
+      console.log(`Property ${name}: already exists`);
+    } else {
+      // The new list replaces the old one, so an option added by hand in HubSpot is lost: this file is the source.
+      await request("PATCH", `${CONTACT_PROPERTIES_PATH}/${name}`, propertySchema, { label, options });
+      console.log(`Property ${name}: updated`);
     }
-    await request("POST", CONTACT_PROPERTIES_PATH, propertySchema, { ...property, groupName: PROPERTY_GROUP });
-    console.log(`Property ${property.name}: created`);
   }
 }
 

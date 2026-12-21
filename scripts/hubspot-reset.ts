@@ -1,13 +1,11 @@
 import { z } from "zod";
 import { loadHubSpotEnv } from "../src/config/env";
+import { CONTACTS_PATH, createHubSpotRequest, DEALS_PATH } from "../src/crm/hubspot";
 import {
-  CONTACTS_PATH,
-  createHubSpotRequest,
-  DEALS_PATH,
   DEMO_EMAIL,
   findDemoContact,
   getFirstDealStage,
-  listContactPropertyNames,
+  listContactProperties,
   runScript,
   ScriptError,
 } from "./hubspot-shared";
@@ -29,7 +27,9 @@ runScript(async () => {
 
   const stage = await getFirstDealStage(request);
   // The lq_ prefix is reserved for this project, so the list in the setup script is not repeated here.
-  const ownProperties = (await listContactPropertyNames(request)).filter((name) => name.startsWith("lq_"));
+  const ownProperties = (await listContactProperties(request))
+    .map(({ name }) => name)
+    .filter((name) => name.startsWith("lq_"));
 
   // HubSpot clears a property when it receives an empty string.
   await request("PATCH", `${CONTACTS_PATH}/${contact.id}`, updatedSchema, {
