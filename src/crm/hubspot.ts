@@ -168,7 +168,14 @@ export class HubSpotCrm implements CrmClient {
     if (!move) return view;
 
     // This order is what makes the operation safe to repeat: see planDealMove.
-    if (!recorded) await this.#updateContact(contactId, fromTransition(move));
+    if (!recorded) {
+      // Another request may have moved the deal between the two reads above, and then `move` would be a
+      // second step. A transition is always recorded before its deal moves, so if there is still none, the
+      // stage that was read is the original one.
+      const { properties } = await this.#readContact(contactId);
+      if (toTransition(properties)) return this.advanceDealStage(contactId);
+      await this.#updateContact(contactId, fromTransition(move));
+    }
     await this.#call("deal", "PATCH", `${DEALS_PATH}/${move.dealId}`, z.object({ id: z.string() }), {
       properties: { dealstage: move.toStageId },
     });

@@ -53,6 +53,14 @@ async function crmWithPendingMove(): Promise<InMemoryCrm> {
   return crm;
 }
 
+function failNextSave(crm: InMemoryCrm): void {
+  crm.saveLeadProfile = async () => {
+    // Removes this override, so the class method is back for the next save.
+    delete (crm as Partial<InMemoryCrm>).saveLeadProfile;
+    throw new CrmError(503, "Simulated failure while saving the contact");
+  };
+}
+
 function send(crm: InMemoryCrm, script: (LlmResponse | Error)[], text = "Hello") {
   const llm = new ScriptedLlm(script);
   const turn = runTurn(
@@ -275,6 +283,47 @@ describe("failures", () => {
     expect(crm.deals[0]?.stageId).toBe(FIRST_STAGE);
   });
 
+  const NEITHER = { ...NOTHING, availability: "neither" };
+  const MADRID = { ...NOTHING, city: "Madrid" };
+  const MORNING_AGAIN = { ...NOTHING, availability: QUALIFIED.availability };
+
+  it.each<[string, LlmResponse[]]>([
+    ["another call of the same response is stored", [callsTool(NEITHER, MADRID), says("Try again later")]],
+    ["a later response repeats a known fact", [callsTool(NEITHER), callsTool(MORNING_AGAIN), says("Try again later")]],
+  ])("does not forget a failed save when %s", async (_, script) => {
+    const crm = await crmWithPendingMove();
+    failNextSave(crm);
+    const { trace } = await send(crm, script).turn;
+
+    expect(trace.profile.availability).toBe("evening");
+    expect(crm.deals[0]?.stageId).toBe(FIRST_STAGE);
+  });
+
+  it("does not move the deal when invalid arguments are left uncorrected next to a valid call", async () => {
+    const crm = await crmWithPendingMove();
+    await send(crm, [callsTool({ ...NOTHING, availability: "never" }, MADRID), says("Ok")]).turn;
+
+    expect(crm.deals[0]?.stageId).toBe(FIRST_STAGE);
+  });
+
+  it("does not move the deal when the stored answers no longer match the stored status", async () => {
+    const crm = new InMemoryCrm();
+    // As if sales had edited the contact by hand: the answer changes and the status does not.
+    await crm.saveLeadProfile("1", { ...QUALIFIED, needsFinancialSupport: true }, evaluate(QUALIFIED));
+    const { trace } = await send(crm, [says("You're welcome!")], "Thanks").turn;
+
+    expect(trace).toMatchObject({ previousStatus: "qualified", decision: { status: "not_qualified" } });
+    expect(crm.deals[0]?.stageId).toBe(FIRST_STAGE);
+  });
+
+  it("does not send the lead a text written before a save that failed", async () => {
+    const crm = new InMemoryCrm();
+    crm.failing.save = true;
+    const { reply } = await send(crm, [says("Got it, noted!", QUALIFIED), says("")]).turn;
+
+    expect(reply).toMatch(/^Sorry/);
+  });
+
   it("moves the deal when the model fails after storing a qualified lead", async () => {
     const crm = new InMemoryCrm();
 
@@ -314,5 +363,30 @@ describe("failures", () => {
     const deps = { llm: new ScriptedLlm([]), crm: new InMemoryCrm() };
 
     await expect(runTurn(deps, { contactId: "1", messages, returning: false })).rejects.toMatchObject({ code });
+  });
+
+  it("limits the assistant messages too, because the client sends them", async () => {
+    const history = Array.from({ length: MAX_LEAD_MESSAGES * 2 }, () => ({ role: "assistant" as const, text: "Hi" }));
+    const messages = [...history, { role: "user" as const, text: "Hello" }];
+    const deps = { llm: new ScriptedLlm([]), crm: new InMemoryCrm() };
+
+    await expect(runTurn(deps, { contactId: "1", messages, returning: false })).rejects.toMatchObject({
+      code: "turn_limit",
+    });
+  });
+
+  it("cuts a long assistant message, without splitting an emoji, instead of ending the conversation", async () => {
+    const llm = new ScriptedLlm([says("Ok")]);
+    const messages = [
+      { role: "user" as const, text: "Hello" },
+      { role: "assistant" as const, text: `${"x".repeat(MAX_MESSAGE_CHARS - 1)}😀 and more` },
+      { role: "user" as const, text: "Go on" },
+    ];
+    await runTurn({ llm, crm: new InMemoryCrm() }, { contactId: "1", messages, returning: false });
+
+    const sent = llm.requests[0]?.messages[1];
+    const text = sent?.role === "assistant" ? sent.text : "";
+    expect(text).toHaveLength(MAX_MESSAGE_CHARS);
+    expect(text.isWellFormed()).toBe(true);
   });
 });

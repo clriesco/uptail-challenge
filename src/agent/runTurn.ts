@@ -55,6 +55,7 @@ export async function runTurn(
 
   let lead = initialLead; // Always what the CRM holds.
   let saved = false;
+  let saveFailed = false; // Stays true for the whole turn: only the lead can repeat what was lost.
   let isUpToDate = true; // False while the lead has said something that the CRM does not hold.
   let failure: LlmError | null = null;
   let reply = "";
@@ -75,22 +76,23 @@ export async function runTurn(
       reply = response.text.trim() || reply;
       if (response.toolCalls.length === 0) break;
 
+      isUpToDate = !saveFailed; // Invalid arguments, unlike a failed save, can be corrected by this response.
       const { text, providerState } = response;
       request.messages.push({ role: "assistant", text, toolCalls: response.toolCalls, providerState });
       // One by one: each call builds on what the previous one stored.
       for (const toolCall of response.toolCalls) {
         const outcome = await handleUpdateLeadProfile(toolCall, { crm, lead });
         const { result } = outcome;
+        const valid = !("errors" in result);
         lead = outcome.lead;
         saved ||= outcome.wrote;
-        isUpToDate = result.saved;
-        toolCalls.push(
-          "errors" in result
-            ? { args: toolCall.args, valid: false, errors: result.errors }
-            : { args: toolCall.args, valid: true },
-        );
+        saveFailed ||= valid && !result.saved;
+        isUpToDate &&= result.saved;
+        toolCalls.push({ args: toolCall.args, valid, ...("errors" in result && { errors: result.errors }) });
         request.messages.push({ role: "tool", toolCallId: toolCall.id, result });
       }
+      // Whatever it said so far, it said without knowing that something would not be stored.
+      if (!isUpToDate) reply = "";
     }
   } catch (error) {
     if (!(error instanceof LlmError)) throw error;
@@ -101,7 +103,9 @@ export async function runTurn(
 
   // The only place that moves the deal, once the final status of the turn is known. A deal never goes
   // back by itself, so when in doubt it waits: the next turn asks again, and asking twice is safe.
-  const shouldMove = lead.status === "qualified" && isUpToDate;
+  // The stored status is not enough: someone may have edited the answers in the CRM, and not the status.
+  const decision = evaluate(lead.profile);
+  const shouldMove = lead.status === "qualified" && decision.status === "qualified" && isUpToDate;
   const deal = shouldMove ? await moveDeal(crm, lead) : lead.deal;
 
   if (failure) {
@@ -117,7 +121,7 @@ export async function runTurn(
       promptVersion: PROMPT_VERSION,
       profile: lead.profile,
       previousProfile: initialLead.profile,
-      decision: evaluate(lead.profile),
+      decision,
       previousStatus: initialLead.status,
       contactProperties: compareProperties(initialLead.properties, lead.properties),
       toolCalls,
@@ -133,7 +137,8 @@ export async function runTurn(
 /** Returns the turn number. The history comes from the client, so its size cannot be trusted. */
 function checkMessages(messages: ConversationMessage[]): number {
   const leadMessages = messages.filter(({ role }) => role === "user");
-  if (leadMessages.length > MAX_LEAD_MESSAGES) {
+  // Every message costs tokens, so the assistant's are limited too: at most one per message from the lead.
+  if (leadMessages.length > MAX_LEAD_MESSAGES || messages.length > MAX_LEAD_MESSAGES * 2) {
     throw new TurnError("turn_limit", "This conversation has reached its message limit.");
   }
   const hasInvalidText = leadMessages.some(({ text }) => !text.trim() || text.length > MAX_MESSAGE_CHARS);
@@ -166,6 +171,8 @@ async function moveDeal(crm: CrmClient, { contactId, deal }: Lead): Promise<Deal
   }
 }
 
+/** A long reply is cut and not rejected, or it would end the conversation. The cut may leave half an emoji. */
 function toChatMessage({ role, text }: ConversationMessage): ChatMessage {
-  return role === "user" ? { role, text } : { role, text, toolCalls: [] };
+  if (role === "user") return { role, text };
+  return { role, text: text.slice(0, MAX_MESSAGE_CHARS).toWellFormed(), toolCalls: [] };
 }

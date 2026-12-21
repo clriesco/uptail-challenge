@@ -142,6 +142,22 @@ describe("advanceDealStage", () => {
     expect(hubspot.stageOf("10")).toBe("contacted");
   });
 
+  it("does not advance twice when another request moves the deal between its two reads", async () => {
+    const hubspot = new FakeHubSpot();
+    let hasRaced = false;
+    const slowRequest = new HubSpotCrm("test-token", async (input, init) => {
+      // It has read the contact, with no transition. The other request does everything before it reads the deals.
+      if (!hasRaced && String(input).includes("/deals/batch/read")) {
+        hasRaced = true;
+        await hubspot.crm().advanceDealStage(CONTACT_ID);
+      }
+      return hubspot.fetch(input, init);
+    });
+
+    expect(await slowRequest.advanceDealStage(CONTACT_ID)).toMatchObject({ result: "already_moved" });
+    expect(hubspot.writes).toEqual(["contact", "deal 10 -> contacted"]);
+  });
+
   it("leaves a deal alone once sales has moved it further", async () => {
     const hubspot = new FakeHubSpot();
     await hubspot.crm().advanceDealStage(CONTACT_ID);
