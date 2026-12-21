@@ -1,6 +1,7 @@
 import { CrmError, type CrmClient, type DealView, type Lead } from "../crm/CrmClient";
 import { evaluate } from "../domain/qualification";
 import { LlmError, type ChatMessage, type LlmClient, type LlmRequest } from "../llm/LlmClient";
+import { costUsd } from "../observability/cost";
 import { buildGreeting } from "./greeting";
 import { buildSystemPrompt, PROMPT_VERSION } from "./prompt";
 import { handleUpdateLeadProfile, UPDATE_LEAD_PROFILE } from "./tools";
@@ -128,7 +129,7 @@ export async function runTurn(
       crmCalls: [...crm.calls],
       deal,
       usage,
-      costUsd: null,
+      costUsd: costUsd(model, usage),
       latencyMs: Math.round(performance.now() - startedAt),
     },
   };

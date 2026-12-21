@@ -18,3 +18,6 @@ coverage/
 # Logs and OS files
 *.log
 .DS_Store
+
+# Development-only eval results: the published ones are the OpenAI run
+evals/results/anthropic.json
