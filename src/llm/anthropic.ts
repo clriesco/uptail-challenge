@@ -1,15 +1,12 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { callProvider } from "./callProvider";
 import {
   LlmError,
   type ChatMessage,
   type LlmClient,
-  type LlmErrorKind,
   type LlmRequest,
   type LlmResponse,
 } from "./LlmClient";
-
-/** For the whole call, SDK retries included: nobody waits longer than this for a chat reply. */
-const DEADLINE_MS = 30_000;
 
 export class AnthropicLlm implements LlmClient {
   constructor(
@@ -19,7 +16,7 @@ export class AnthropicLlm implements LlmClient {
   ) {}
 
   async generate(request: LlmRequest): Promise<LlmResponse> {
-    const response = await this.send({
+    const body: Anthropic.MessageCreateParamsNonStreaming = {
       model: this.model,
       max_tokens: request.maxOutputTokens,
       output_config: { effort: "low" },
@@ -34,7 +31,10 @@ export class AnthropicLlm implements LlmClient {
         strict: true,
       })),
       tool_choice: { type: "auto" },
-    });
+    };
+    const response = await callProvider("Anthropic", (signal) =>
+      this.client.messages.create(body, { signal }),
+    );
 
     // An allow-list: a truncated answer, a refusal or a future stop reason must not reach the lead.
     if (response.stop_reason !== "end_turn" && response.stop_reason !== "tool_use") {
@@ -58,34 +58,6 @@ export class AnthropicLlm implements LlmClient {
       providerState: response.content,
       model: response.model,
     };
-  }
-
-  private async send(body: Anthropic.MessageCreateParamsNonStreaming): Promise<Anthropic.Message> {
-    // The SDK's own `timeout` is per attempt and is retried, so it would not bound the wait.
-    const deadline = AbortSignal.timeout(DEADLINE_MS);
-    try {
-      return await this.client.messages.create(body, { signal: deadline });
-    } catch (error) {
-      const kind = deadline.aborted ? "timeout" : errorKind(error);
-      const detail = error instanceof Error ? error.message : String(error);
-      throw new LlmError(kind, `Anthropic request failed: ${detail}`, { cause: error });
-    }
-  }
-}
-
-function errorKind(error: unknown): LlmErrorKind {
-  if (!(error instanceof Anthropic.APIError)) return "other";
-  switch (error.status) {
-    case 429:
-      return "rate_limit";
-    case 401:
-    case 403:
-      return "auth";
-    case 408:
-    case 504:
-      return "timeout";
-    default:
-      return "other";
   }
 }
 
