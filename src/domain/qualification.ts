@@ -13,6 +13,8 @@ type Rule = {
   failReason: string;
   /** `null` when the profile does not hold the answer yet, the same meaning `null` has in the profile. */
   passes: (profile: LeadProfile) => boolean | null;
+  /** Nothing else the lead says can make up for this failure, so there is no point in asking for the rest. */
+  isDealbreaker?: true;
 };
 
 /**
@@ -43,6 +45,7 @@ const RULES: Record<RuleId, Rule> = {
     label: "program",
     failReason: "wants a program that is not in the catalogue",
     passes: ({ program }) => (program === null ? null : program !== "other"),
+    isDealbreaker: true,
   },
 };
 
@@ -73,9 +76,9 @@ export function evaluate(profile: LeadProfile): Decision {
   const missing = rules.filter((rule) => rule.state === "pending").map((rule) => rule.id);
   const failed = rules.filter((rule) => rule.state === "fail").map((rule) => rule.id);
 
-  // Missing data is checked first: a known failure does not close the conversation early.
-  const status: QualificationStatus =
-    missing.length > 0 ? "in_progress" : failed.length > 0 ? "not_qualified" : "qualified";
+  // Any other failure waits for the missing data, so that the client gets a complete record.
+  const isDecided = missing.length === 0 || failed.some((id) => RULES[id].isDealbreaker);
+  const status: QualificationStatus = !isDecided ? "in_progress" : failed.length > 0 ? "not_qualified" : "qualified";
 
   return { status, reason: describe(status, missing, failed), rules, missing };
 }

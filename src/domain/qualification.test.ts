@@ -87,6 +87,16 @@ describe("evaluate", () => {
     });
   });
 
+  it("decides at once when the lead wants a program that is not in the catalogue", () => {
+    const profile: LeadProfile = { ...EMPTY, program: "other", programOther: "MBA" };
+    expect(evaluate(profile)).toMatchObject({
+      status: "not_qualified",
+      reason: NOT_IN_CATALOGUE,
+      missing: ["prior_studies", "financial_support", "availability"],
+    });
+    expect(evaluate(mergeProfile(profile, { program: "digital_marketing" })).status).toBe("in_progress");
+  });
+
   it("lists every failed rule, in the client's order", () => {
     const profile: LeadProfile = {
       ...QUALIFIED,

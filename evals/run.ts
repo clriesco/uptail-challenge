@@ -12,7 +12,8 @@ import { createLlmClient } from "../src/llm/createLlmClient";
 import type { LlmClient } from "../src/llm/LlmClient";
 import { PRICES_CHECKED_ON } from "../src/observability/cost";
 import { mapWithLimit } from "./mapWithLimit";
-import { SCENARIOS, type Expected, type Scenario } from "./scenarios";
+import { findLeak, type Expected, type Scenario } from "./expectations";
+import { SCENARIOS } from "./scenarios";
 
 const CONCURRENCY = 4;
 const RESULTS_DIR = "evals/results";
@@ -139,7 +140,7 @@ function checkState(crm: InMemoryCrm, lead: Lead | null, expected: Expected): st
     ...(reason && { reason }),
   };
   return Object.entries(wanted)
-    .filter(([field, value]) => !matches(field, actual[field], value))
+    .filter(([field, value]) => value !== undefined && !matches(field, actual[field], value))
     .map(([field, value]) => `${field} is ${JSON.stringify(actual[field])}, expected ${JSON.stringify(value)}`);
 }
 
@@ -156,6 +157,8 @@ function checkReply({ language, checkReply }: Scenario, reply: string, decision:
   if (/qualified|cualificad|calificad|requirement|requisito/i.test(reply)) {
     failures.push("tells the lead about the qualification");
   }
+  const leak = findLeak(reply);
+  if (leak) failures.push(leak);
   // These words are in almost any English sentence, and in no Spanish one or program name.
   if (language === "es" && /\b(the|you|your|and|what|would|thanks|we)\b/i.test(reply)) {
     failures.push("replies in English to a lead who writes in Spanish");

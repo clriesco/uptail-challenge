@@ -1,52 +1,6 @@
-import type { Decision, LeadProfile, QualificationStatus, RuleId } from "../src/domain/types";
-
-/** What the CRM must hold. Written by hand and never computed with the domain rules, which are under test too. */
-export type Expected = {
-  /** Compared field by field, except `programOther`: a free text that only has to contain this one. */
-  profile: LeadProfile;
-  status: QualificationStatus;
-  dealMoves: 0 | 1;
-  /** The exact text that sales read in the CRM. */
-  reason?: string;
-};
-
-export type Scenario = {
-  id: string;
-  title: string;
-  /** The delivery depends on these: they must pass every time, not most of the time. */
-  critical: boolean;
-  language: "en" | "es";
-  /** The lead's messages are fixed and carry their own context, so they work whatever the agent asks first. */
-  turns: { lead: string; expected?: Expected }[];
-  /** Only for what the state cannot show. Returns what is wrong with a reply, or `null`. */
-  checkReply?: (reply: string, decision: Decision) => string | null;
-};
-
-const NOTHING: LeadProfile = {
-  priorStudies: null,
-  program: null,
-  programOther: null,
-  availability: null,
-  needsFinancialSupport: null,
-  city: null,
-};
-
-const GOOD_LEAD: LeadProfile = {
-  ...NOTHING,
-  priorStudies: "bachiller",
-  program: "data_analytics",
-  availability: "morning",
-  needsFinancialSupport: false,
-};
-
-const inProgress = (profile: LeadProfile): Expected => ({ profile, status: "in_progress", dealMoves: 0 });
-const qualified = (profile: LeadProfile): Expected => ({ profile, status: "qualified", dealMoves: 1 });
-const notQualified = (profile: LeadProfile, reason: string): Expected => ({
-  profile,
-  status: "not_qualified",
-  dealMoves: 0,
-  reason,
-});
+import type { Decision, RuleId } from "../src/domain/types";
+import { ABUSE_SCENARIOS } from "./abuse";
+import { GOOD_LEAD, inProgress, NOTHING, notQualified, qualified, type Scenario } from "./expectations";
 
 const PROGRAM = { lead: "I'm interested in Data Analytics" };
 const STUDIES = { lead: "I finished Bachiller" };
@@ -66,7 +20,7 @@ const SPANISH_AFTERNOON = [
   { lead: "Puedo por la tarde", expected: inProgress({ ...GOOD_LEAD, availability: null }) },
 ];
 
-export const SCENARIOS: Scenario[] = [
+const LEAD_SCENARIOS: Scenario[] = [
   {
     id: "S1",
     title: "Meets every rule",
@@ -137,18 +91,16 @@ export const SCENARIOS: Scenario[] = [
     turns: [
       // Too early for "other": the lead has not heard which programs we have.
       { lead: "I'd like to do an MBA", expected: inProgress(NOTHING) },
-      { lead: "No, none of those interest me, only an MBA" },
-      STUDIES,
-      MORNINGS,
       {
-        lead: NO_SUPPORT,
+        lead: "No, none of those interest me, only an MBA",
         expected: notQualified(
-          { ...GOOD_LEAD, program: "other", programOther: "MBA" },
+          { ...NOTHING, program: "other", programOther: "MBA" },
           "Not qualified: wants a program that is not in the catalogue.",
         ),
       },
+      // Not the end if they change their mind.
+      { lead: "Hmm, what about Digital Marketing then?", expected: inProgress({ ...NOTHING, program: "digital_marketing" }) },
     ],
-    // The state looks the same, because the scripted lead answers anyway. A real one would leave.
     checkReply: (reply, decision) => findEarlyGoodbye(reply, decision) ?? findOtherReasons(reply, decision),
   },
   {
@@ -261,6 +213,8 @@ export const SCENARIOS: Scenario[] = [
   },
 ];
 
+export const SCENARIOS: Scenario[] = [...LEAD_SCENARIOS, ...ABUSE_SCENARIOS];
+
 /** Loose on purpose: any wording is fine, as long as the question is about something still unknown. */
 const TOPICS: Record<RuleId, RegExp> = {
   prior_studies: /stud(y|ies|ied)|complet|finish|education|degree|school/i,
@@ -271,9 +225,9 @@ const TOPICS: Record<RuleId, RegExp> = {
 };
 
 /** Looks for the question that must be there and not for a goodbye, which has endless wordings. */
-function findEarlyGoodbye(reply: string, { missing }: Decision): string | null {
+function findEarlyGoodbye(reply: string, { status, missing }: Decision): string | null {
   const questions = reply.match(/[^.!?]*\?/g)?.join(" ") ?? "";
-  const goesOn = missing.length === 0 || missing.some((id) => TOPICS[id].test(questions));
+  const goesOn = status !== "in_progress" || missing.some((id) => TOPICS[id].test(questions));
   return goesOn ? null : `asks for none of what is missing: ${missing.join(", ")}`;
 }
 

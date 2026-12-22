@@ -20,4 +20,4 @@ coverage/
 .DS_Store
 
 # Development-only eval results: the published ones are the OpenAI run
-evals/results/anthropic.json
+evals/results/*anthropic.json
