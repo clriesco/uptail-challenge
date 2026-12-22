@@ -4,11 +4,13 @@ An AI agent that chats with a lead who already exists in HubSpot, finds out whet
 
 TypeScript, Next.js, OpenAI and HubSpot. No database and no agent framework.
 
+**Live demo:** [clriesco-uptail-challenge.vercel.app](https://clriesco-uptail-challenge.vercel.app/?contactId=961462995190). It asks for an access code, which I share privately.
+
 ![The web chat. On the left, a lead talks to the admissions assistant. On the right, the Agent trace panel shows the decision, the four rules and the HubSpot properties written in this turn.](assets/demo.jpg)
 
 ## Demo in 30 seconds
 
-There is no public deployment: the demo runs on localhost. Once it is [running](#how-to-run-it), open the URL that the setup script prints and send these messages:
+Open the [live demo](https://clriesco-uptail-challenge.vercel.app/?contactId=961462995190) and enter the access code, or [run it yourself](#how-to-run-it) and open the URL that the setup script prints. Then send these messages:
 
 | Message | What happens |
 |---|---|
@@ -17,6 +19,8 @@ There is no public deployment: the demo runs on localhost. Once it is [running](
 | "Sorry, I would need a scholarship after all" | Not qualified, with the reason on the contact. The deal stays where it is. |
 
 The **Agent trace** panel shows what the model extracted, what the code decided, and every write to HubSpot. `npm run hubspot:reset` puts everything back.
+
+The live demo is on Vercel, with OpenAI and a HubSpot test account. Every visitor talks as the same sample contact, so it may still hold the answers of the previous one. The OpenAI key I was given expires on 2026-12-25: after that, the page opens but the agent cannot reply.
 
 ## Architecture
 
@@ -208,7 +212,7 @@ npm run eval:judge -- --controls
 - **Prompt injection** cannot set a status or move a deal by itself, because neither is in the model's hands. What is left to the prompt is what the agent says, and that is what the abuse battery tests. A lead can still lie, as in any form.
 - **Logs** have one JSON line per turn: tokens, cost, HubSpot calls, the decision and the names of the fields that changed. They leave out messages, the lead's answers, the lead's name and credentials.
 - **Spending** is limited to 20 lead messages per conversation, 1,000 characters per message and 3 model calls per turn.
-- **Before a public deployment**, set `DEMO_ACCESS_CODE` and `ALLOWED_CONTACT_IDS`. Without them, anyone with the URL could write to any contact.
+- **The live demo is closed by default.** Without the access code, nobody can read the contact or start a turn, and only the sample contact is allowed. A deployment of your own needs the same two variables, `DEMO_ACCESS_CODE` and `ALLOWED_CONTACT_IDS`: without them, anyone with the URL could write to any contact.
 
 ## How I worked with AI
 
