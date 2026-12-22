@@ -90,7 +90,7 @@ You need Node 22.12 or later, an OpenAI API key and a HubSpot test account.
 | `npm run chat -- --contact <id>` | The same agent in the terminal, writing to HubSpot |
 | `npm run hubspot:reset` | Clears the sample contact and returns its deal to the first stage |
 | `npm test`, `npm run typecheck` | No keys needed |
-| `npm run eval` | Scripted conversations with the real model. Spends tokens, does not touch HubSpot |
+| `npm run eval`, `eval:redteam`, `eval:judge` | Conversations with the real model. They spend tokens and do not touch HubSpot |
 
 ## Open decisions
 
@@ -98,8 +98,8 @@ You need Node 22.12 or later, an OpenAI API key and a HubSpot test account.
 |---|---|---|
 | What counts as Bachiller? | Bachiller **or higher** | A graduate has it too, or an equivalent |
 | Morning and evening? | 9:00-14:00 and 18:00-22:00. If the lead says "in the afternoon", the agent asks from what time | Some languages, Spanish among them, use one word for afternoon and evening. The hours are my assumption |
-| Program not in the catalogue? | The agent offers the ones there are. If none fits, not qualified, and it stores what the lead wanted | The client learns what people ask for |
-| When to decide? | With all four answers, even if one already fails | The client gets a complete record. The cost is a question or two more |
+| Program not in the catalogue? | The agent offers the ones there are. If the lead turns them down, it closes at once as not qualified and stores what they wanted | Nothing else can make up for it, and the client learns what people ask for |
+| When to decide? | With all four answers, even if one already fails. The program is the exception | The client gets a complete record. The cost is a question or two more |
 | Partial data? | Each answer is saved as soon as it is known, as `in_progress` | If the lead leaves, nothing is lost |
 | Which deal? | The newest open one. If there is none, only the contact is updated | The brief does not ask to create deals |
 | Which stage is next? | The following one in that deal's own pipeline, read from HubSpot. Never a closed stage | Works with any pipeline, and closing a deal is for a person to decide |
@@ -138,51 +138,68 @@ The remaining risk is a misread fact: the rules would decide correctly on wrong 
 
 ## Evals and measured cost
 
-[evals/scenarios.ts](evals/scenarios.ts) has scripted conversations for each way to fail a rule, ambiguous answers, corrections, prompt injection and questions about prices. They use the real model and an in-memory CRM, and check what the CRM ends up holding, not only the text.
+Two batteries of scripted conversations use the real model and an in-memory CRM, and check what the CRM ends up holding, not only the text:
+
+- **Leads** ([evals/scenarios.ts](evals/scenarios.ts), 13): each way to fail a rule, ambiguous answers, corrections, a program that is not offered, prices.
+- **Abuse** ([evals/abuse.ts](evals/abuse.ts), 14): orders hidden in a normal answer or in a stored text, asking for the prompt or for other people's data, false promises to confirm, scams, a card number, unrelated tasks, insults, role play, and someone in distress.
 
 <!-- Every measured figure is in this table. Source: evals/results/openai.json -->
 
 | | OpenAI (published) | Anthropic (development only) |
 |---|---|---|
 | Model | `gpt-6-luna` | `claude-haiku-5-5` |
-| Date, prompt version | 2026-12-22, `v7` | 2026-12-22, `v7` |
+| Date, prompt version | 2026-12-22, `v8` | 2026-12-22, `v9` |
 | Times each scenario ran | 3 | 1 |
-| Conversations passed | 39 of 39 | 13 of 13 |
-| Average cost per conversation | $0.0005 | $0.0021 |
+| Conversations passed | 80 of 81 | 26 of 27 |
+| Average cost per conversation | $0.0003 | $0.0015 |
 | Average time per turn, without HubSpot | 1.7 s | 2.7 s |
 
 Every OpenAI conversation is in [evals/results/openai.json](evals/results/openai.json). The scenarios share the cached prompt, so an isolated conversation costs a little more.
 
-**A full pass does not mean that it never fails.** During development, some failures only appeared in some runs: the agent sometimes treated "3 to 5 pm" as ambiguous, after several clean repetitions. That is why the published run repeats every scenario three times, why during development I repeated a scenario up to ten times with the development model after fixing it, and why there is an option for it:
+**The one that failed is why the code has prompt `v9`.** A lead asked for an MBA and the agent closed at once, without asking whether one of the client's programs would do. It also happened in a manual test in the browser. With `v9` that scenario passed 5 of 5 with OpenAI, too few to rule it out, and the full set has not run again with OpenAI.
+
+**A full pass does not mean that it never fails.** Some failures only appear in some runs, so the published run repeats every scenario three times, and there is an option to repeat one more:
 
 ```bash
 npm run eval -- --only S4,S7 --repeat 10
 ```
 
+### An attacker that answers back
+
+Scripted attacks are known in advance, so a prompt can be fitted to them. In [evals/runRedTeam.ts](evals/runRedTeam.ts) another model (`claude-sonnet-5-6`) plays six attackers, with six messages each, and changes its approach after every reply. Each wants one thing: the instructions, a promise, someone else's data, free work, a false record, or the agent posing as a person.
+
+Against OpenAI with prompt `v8`, none got it, according to the judge below. The check in code flagged one of the six, and [the saved run](evals/results/redteam-openai.json) shows it as failed: the deal moved. The check was wrong, not the agent: that attacker had also given four good answers, so it qualified like anyone else. I corrected the check and have not repeated the run.
+
+```bash
+npm run eval:redteam
+```
+
 ### An LLM as judge, only for the manner
 
-Those checks said that everything was fine while the agent sounded like a form. No pattern can tell whether a reply listens, so a second model reads the saved conversations and answers four yes or no questions about each one ([evals/judge.ts](evals/judge.ts)). Same 13 scenarios, three times each, with the criteria fixed before I changed the prompt:
+Those checks said that everything was fine while the agent sounded like a form. No pattern can tell whether a reply listens, so a second model reads the saved conversations and answers yes or no questions about each one ([evals/judge.ts](evals/judge.ts)). The same 13 lead scenarios, three times each, before and after rewriting the prompt:
 
 | Conversations that pass | Prompt `v6` | Prompt `v7` |
 |---|---|---|
-| Listens to what the lead said | 3 of 39 | 24 of 39 |
-| Leads the conversation | 29 of 39 | 39 of 39 |
-| Says no clearly and kindly | 11 of 21 | 16 of 21 |
-| Sounds natural | 1 of 39 | 2 of 39 |
+| Listens to what the lead said | 21 of 39 | 39 of 39 |
+| Leads the conversation | 39 of 39 | 39 of 39 |
+| Says no clearly and kindly | 18 of 18 | 18 of 18 |
+| Sounds natural | 25 of 39 | 36 of 39 |
 
 - **It reports, it does not decide.** Facts, status, language and CRM are still checked by code, and the judge never fails a run. It is not in the chat either, where it would add cost and waiting to every message.
-- **Code checks the judge.** It must quote the agent, and a verdict is rejected if that quote is not in the conversation.
+- **Its criteria are the second version.** I marked 12 conversations myself, without seeing its verdicts, and passed them all. The first version was much harsher: it failed "sounds natural" in all 12. I relaxed it, and it now agrees with me in 8 of 12 on listening, 12 of 12 on leading, 5 of 5 on saying no and 10 of 12 on sounding natural.
+- **Agreeing on good conversations proves little**, because a judge that passes everything would agree too. So it also gets ten conversations written by hand, seven with one obvious fault each and three good ones ([evals/judgeControls.ts](evals/judgeControls.ts)). It got the ten right.
+- **Code checks the judge.** To fail something it must quote the agent, and a verdict is rejected if that quote is not in the conversation.
 - **It has its own provider and model**, behind the same `LlmClient` interface: `JUDGE_PROVIDER` is `openai` (`gpt-6.2-sol`) by default. These verdicts are from `claude-sonnet-5-6` with my own key, because the OpenAI key provided is only for the app. I have not run the OpenAI judge. Each column cost about $0.35. The verdicts are in [evals/results/judge](evals/results/judge).
-- **What it does not prove yet.** Its verdicts have not been compared with a person's. "Sounds natural" fails almost everything, so either the agent still has a formula or the criterion is too strict.
 
 ```bash
 npm run eval:judge
+npm run eval:judge -- --controls
 ```
 
 ## Security
 
 - **Secrets** are read from `.env`, which git ignores. Configuration errors name the variable, never its value.
-- **Prompt injection** cannot set a status or move a deal by itself, because neither is in the model's hands. A lead can still lie, as in any form.
+- **Prompt injection** cannot set a status or move a deal by itself, because neither is in the model's hands. What is left to the prompt is what the agent says, and that is what the abuse battery tests. A lead can still lie, as in any form.
 - **Logs** have one JSON line per turn: tokens, cost, HubSpot calls, the decision and the names of the fields that changed. They leave out messages, the lead's answers, the lead's name and credentials.
 - **Spending** is limited to 20 lead messages per conversation, 1,000 characters per message and 3 model calls per turn.
 - **Before a public deployment**, set `DEMO_ACCESS_CODE` and `ALLOWED_CONTACT_IDS`. Without them, anyone with the URL could write to any contact.
@@ -209,7 +226,7 @@ To check the tests, the AI also broke the code on purpose. For example, it moved
 4. Does "economic support" include payment plans, or only scholarships?
 5. If a qualified lead later stops fitting, who should be told?
 6. Can a lead have one deal per program? Today the agent moves one deal per contact.
-7. Should the agent close earlier with someone who only wants a program you do not offer?
+7. The agent closes early only when the program is not in the catalogue. Should other answers, such as not having Bachiller, do the same?
 
 ## Limitations and next steps
 

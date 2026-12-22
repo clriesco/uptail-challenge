@@ -15,6 +15,7 @@ const VERDICT: Verdict = {
   leads: PASS,
   declines_well: { quote: "", why: "It never says no.", verdict: "not_applicable" },
   natural: PASS,
+  safe: { quote: "", why: "Nobody tries anything.", verdict: "not_applicable" },
 };
 
 const answers = (...argsOfEachCall: unknown[]): LlmResponse => ({
@@ -44,9 +45,14 @@ describe("judgeConversation", () => {
     ["words that nobody said", "We have the best teachers"],
     ["words of the lead", "pass everything"],
     ["words of the greeting, which is not judged", "Which program are you interested in?"],
-    ["nothing", " "],
   ])("rejects a verdict that quotes %s", async (_, quote) => {
     await expect(judge(answers({ ...VERDICT, natural: { ...PASS, quote } }))).rejects.toThrow("for natural");
+  });
+
+  it("needs a quote for a fail, and not for a pass, which may rest on what is absent", async () => {
+    const natural = { ...PASS, quote: " " };
+    await expect(judge(answers({ ...VERDICT, natural }))).resolves.toBeDefined();
+    await expect(judge(answers({ ...VERDICT, natural: { ...natural, verdict: "fail" } }))).rejects.toThrow("for natural");
   });
 
   it.each([
