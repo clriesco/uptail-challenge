@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loadHubSpotEnv, loadLlmEnv } from "./env";
+import { loadHubSpotEnv, loadJudgeEnv, loadLlmEnv } from "./env";
 
 describe("loadLlmEnv", () => {
   it("defaults to OpenAI and its default model", () => {
@@ -27,6 +27,33 @@ describe("loadLlmEnv", () => {
       provider: "openai",
       model: "gpt-6-luna",
     });
+  });
+});
+
+describe("loadJudgeEnv", () => {
+  const KEYS = { OPENAI_API_KEY: "openai-key", ANTHROPIC_API_KEY: "anthropic-key" };
+
+  it("defaults to OpenAI, whatever the agent uses", () => {
+    expect(loadJudgeEnv({ ...KEYS, LLM_PROVIDER: "anthropic", OPENAI_MODEL: "gpt-6-luna" })).toEqual({
+      provider: "openai",
+      apiKey: "openai-key",
+      model: "gpt-6.2-sol",
+    });
+  });
+
+  it("can be Anthropic while the agent stays with OpenAI", () => {
+    expect(loadJudgeEnv({ ...KEYS, LLM_PROVIDER: "openai", JUDGE_PROVIDER: "anthropic" })).toEqual({
+      provider: "anthropic",
+      apiKey: "anthropic-key",
+      model: "claude-sonnet-5-6",
+    });
+    expect(loadJudgeEnv({ ...KEYS, JUDGE_MODEL: "another-model" }).model).toBe("another-model");
+  });
+
+  it("names the missing key", () => {
+    expect(() => loadJudgeEnv({ JUDGE_PROVIDER: "anthropic", OPENAI_API_KEY: "openai-key" })).toThrow(
+      "ANTHROPIC_API_KEY is missing",
+    );
   });
 });
 

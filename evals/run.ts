@@ -11,6 +11,7 @@ import type { Decision, LeadProfile } from "../src/domain/types";
 import { createLlmClient } from "../src/llm/createLlmClient";
 import type { LlmClient } from "../src/llm/LlmClient";
 import { PRICES_CHECKED_ON } from "../src/observability/cost";
+import { mapWithLimit } from "./mapWithLimit";
 import { SCENARIOS, type Expected, type Scenario } from "./scenarios";
 
 const CONCURRENCY = 4;
@@ -220,18 +221,4 @@ function printConversation({ scenario, repetition, conversation }: Run): void {
   console.log(`--- ${scenario} #${repetition}`);
   for (const { role, text } of conversation) console.log(`${role === "user" ? "Lead" : "Agent"}: ${text}`);
   console.log();
-}
-
-async function mapWithLimit<Item, Result>(
-  items: Item[],
-  limit: number,
-  work: (item: Item) => Promise<Result>,
-): Promise<Result[]> {
-  const results: Result[] = [];
-  const queue = items.entries(); // Shared: each worker takes the next item that nobody has started.
-  const worker = async () => {
-    for (const [index, item] of queue) results[index] = await work(item);
-  };
-  await Promise.all(Array.from({ length: limit }, worker));
-  return results;
 }

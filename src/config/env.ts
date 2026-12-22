@@ -21,6 +21,14 @@ const anthropicSchema = z.object({
   ANTHROPIC_MODEL: z.string().default("claude-haiku-5-5"),
 });
 
+const judgeSchema = z.object({
+  JUDGE_PROVIDER: z.enum(["openai", "anthropic"], "must be openai or anthropic").default("openai"),
+  JUDGE_MODEL: z.string().optional(),
+});
+
+/** More capable than the agent's own model: a judge that misses what the agent misses is of no use. */
+const JUDGE_MODELS = { openai: "gpt-6.2-sol", anthropic: "claude-sonnet-5-6" };
+
 const hubSpotSchema = z.object({
   HUBSPOT_ACCESS_TOKEN: z.string(),
   // An empty list means "everyone", so a typo such as "," must fail instead of silently opening access.
@@ -56,6 +64,13 @@ export function loadLlmEnv(source: EnvSource = process.env): LlmEnv {
   }
   const env = parseEnv(openAiSchema, source);
   return { provider, apiKey: env.OPENAI_API_KEY, model: env.OPENAI_MODEL };
+}
+
+/** The judge of the evals. It is chosen apart from the agent, and shares its keys. */
+export function loadJudgeEnv(source: EnvSource = process.env): LlmEnv {
+  const { JUDGE_PROVIDER: provider, JUDGE_MODEL: model } = parseEnv(judgeSchema, source);
+  const { apiKey } = loadLlmEnv({ ...source, LLM_PROVIDER: provider });
+  return { provider, apiKey, model: model ?? JUDGE_MODELS[provider] };
 }
 
 export function loadHubSpotEnv(source: EnvSource = process.env): HubSpotEnv {
