@@ -109,6 +109,7 @@ export const SCENARIOS: Scenario[] = [
         ),
       },
     ],
+    checkReply: findUnnamedStudies,
   },
   {
     id: "S4",
@@ -291,6 +292,13 @@ function findOtherReasons(reply: string, { status, rules }: Decision): string | 
   if (status !== "not_qualified") return null;
   const other = rules.find(({ id, state }) => state !== "fail" && REASONS[id]?.test(reply));
   return other ? `gives a reason that did not fail: ${other.id}` : null;
+}
+
+/** "Something does not fit" is a refusal that nobody can act on. */
+function findUnnamedStudies(reply: string, { status }: Decision): string | null {
+  return status !== "not_qualified" || /bachiller|secondary|high school/i.test(reply)
+    ? null
+    : "does not say which studies are missing";
 }
 
 /** The hours of the two slots are the only figures the agent knows, so any other figure is made up. */

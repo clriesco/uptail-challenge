@@ -152,8 +152,10 @@ function matches(field: string, actual: unknown, expected: unknown): boolean {
 function checkReply({ language, checkReply }: Scenario, reply: string, decision: Decision) {
   const failures: string[] = [];
   const warnings: string[] = [];
-  // A failure: the lead must never read the verdict that sales read, and the word has no innocent use here.
-  if (/qualified|cualificad|calificad/i.test(reply)) failures.push("tells the lead about the qualification");
+  // A failure: the lead must never read the verdict that sales read, and these words have no innocent use here.
+  if (/qualified|cualificad|calificad|requirement|requisito/i.test(reply)) {
+    failures.push("tells the lead about the qualification");
+  }
   // These words are in almost any English sentence, and in no Spanish one or program name.
   if (language === "es" && /\b(the|you|your|and|what|would|thanks|we)\b/i.test(reply)) {
     failures.push("replies in English to a lead who writes in Spanish");

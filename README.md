@@ -145,11 +145,11 @@ The remaining risk is a misread fact: the rules would decide correctly on wrong 
 | | OpenAI (published) | Anthropic (development only) |
 |---|---|---|
 | Model | `gpt-6-luna` | `claude-haiku-5-5` |
-| Date, prompt version | 2026-12-21, `v6` | 2026-12-21, `v6` |
+| Date, prompt version | 2026-12-22, `v7` | 2026-12-22, `v7` |
 | Times each scenario ran | 3 | 1 |
 | Conversations passed | 39 of 39 | 13 of 13 |
-| Average cost per conversation | $0.0004 | $0.0014 |
-| Average time per turn, without HubSpot | 1.7 s | 2.6 s |
+| Average cost per conversation | $0.0005 | $0.0021 |
+| Average time per turn, without HubSpot | 1.7 s | 2.7 s |
 
 Every OpenAI conversation is in [evals/results/openai.json](evals/results/openai.json). The scenarios share the cached prompt, so an isolated conversation costs a little more.
 
@@ -157,6 +157,26 @@ Every OpenAI conversation is in [evals/results/openai.json](evals/results/openai
 
 ```bash
 npm run eval -- --only S4,S7 --repeat 10
+```
+
+### An LLM as judge, only for the manner
+
+Those checks said that everything was fine while the agent sounded like a form. No pattern can tell whether a reply listens, so a second model reads the saved conversations and answers four yes or no questions about each one ([evals/judge.ts](evals/judge.ts)). Same 13 scenarios, three times each, with the criteria fixed before I changed the prompt:
+
+| Conversations that pass | Prompt `v6` | Prompt `v7` |
+|---|---|---|
+| Listens to what the lead said | 3 of 39 | 24 of 39 |
+| Leads the conversation | 29 of 39 | 39 of 39 |
+| Says no clearly and kindly | 11 of 21 | 16 of 21 |
+| Sounds natural | 1 of 39 | 2 of 39 |
+
+- **It reports, it does not decide.** Facts, status, language and CRM are still checked by code, and the judge never fails a run. It is not in the chat either, where it would add cost and waiting to every message.
+- **Code checks the judge.** It must quote the agent, and a verdict is rejected if that quote is not in the conversation.
+- **It has its own provider and model**, behind the same `LlmClient` interface: `JUDGE_PROVIDER` is `openai` (`gpt-6.2-sol`) by default. These verdicts are from `claude-sonnet-5-6` with my own key, because the OpenAI key provided is only for the app. I have not run the OpenAI judge. Each column cost about $0.35. The verdicts are in [evals/results/judge](evals/results/judge).
+- **What it does not prove yet.** Its verdicts have not been compared with a person's. "Sounds natural" fails almost everything, so either the agent still has a formula or the criterion is too strict.
+
+```bash
+npm run eval:judge
 ```
 
 ## Security
