@@ -218,7 +218,13 @@ npm run eval:judge -- --controls
 
 I used Claude Code. The plan was drafted with AI too. A master session checked it, handed each phase to a separate session with a written brief, reviewed every diff, and committed. A second model, with no other context, reviewed the four riskiest files.
 
-My main correction was about language. The plan asked for code in English but left labels and decision reasons in Spanish, and the AI did not question it. I made the whole repository English only, except for a few test messages from Spanish-speaking leads.
+My first correction was about language. The plan asked for code in English but left labels and decision reasons in Spanish, and the AI did not question it. I made the whole repository English only, except for a few test messages from Spanish-speaking leads.
+
+Three more corrections changed the product:
+
+- **The agent sounded like a form.** Every check passed, but I found it dry. That led to the judge and to a new prompt.
+- **It kept asking after the lead had turned down every program.** For me that ends the conversation, so now it closes at once.
+- **The tests were too naive.** Nobody in them tried to cheat. That led to the abuse battery and the attacker, which found real problems.
 
 Three mistakes the AI made, and how they came to light:
 
